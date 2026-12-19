@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Cocina industrial 360°</title>
+<meta name="claude:search" content="Render 3D interactivo de una cocina de 13,32 m² en estilo industrial: ladrillo visto, microcemento, acero negro y madera. Se puede girar 360° y tocar puntos interactivos que explican funciones y materiales de cada zona. Parecido a un visor 3D o recorrido virtual de reforma.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#15161a;--panel:rgba(24,25,29,.92);--tx:#ececec;--mut:#a9a9ae;--ac:#ff9d3c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+canvas{display:block}
+#top{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:8px;z-index:5}
+#top h1{margin:0;font-size:15px;font-weight:600;background:var(--panel);padding:8px 12px;border-radius:8px;border-left:3px solid var(--ac)}
+#top h1 small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.btns{display:flex;gap:6px;flex-wrap:wrap}
+.btns button{background:var(--panel);color:var(--tx);border:1px solid #3a3b41;border-radius:8px;padding:7px 10px;font-size:12px;cursor:pointer}
+.btns button:hover{border-color:var(--ac)}
+.hs{position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid #fff;background:var(--ac);color:#111;font-weight:700;font-size:16px;line-height:20px;padding:0;cursor:pointer;z-index:4;box-shadow:0 0 0 0 rgba(255,157,60,.7);animation:p 2s infinite}
+.hs.on{background:#fff}
+@keyframes p{70%{box-shadow:0 0 0 12px rgba(255,157,60,0)}100%{box-shadow:0 0 0 0 rgba(255,157,60,0)}}
+#info{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(520px,calc(100% - 24px));background:var(--panel);border-radius:12px;padding:14px 16px;z-index:6;display:none;border-top:3px solid var(--ac)}
+#info h2{margin:0 0 4px;font-size:16px}
+#info .tag{font-size:11px;color:var(--ac);text-transform:uppercase;letter-spacing:.06em}
+#info p{margin:6px 0 0;font-size:13.5px;line-height:1.5;color:#d8d8dc}
+#info b{color:#fff}
+#x{position:absolute;right:10px;top:8px;background:none;border:0;color:var(--mut);font-size:20px;cursor:pointer}
+#hint{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top,0px));font-size:12px;color:var(--mut);background:var(--panel);padding:7px 10px;border-radius:8px;z-index:5}
+</style></head><body>
+<div id="top"><h1>Cocina industrial · 13,32 m²<small>Altura 2,40 m · medidas del plano</small></h1>
+<div class="btns"><button id="b1">Perspectiva</button><button id="b2">Planta</button><button id="b3">Auto-giro</button><button id="b4">Ocultar puntos</button></div></div>
+<div id="hint">Arrastra para girar · toca los <b style="color:var(--ac)">+</b></div>
+<div id="info"><button id="x" aria-label="Cerrar">×</button><div class="tag" id="it"></div><h2 id="ih"></h2><p id="ip"></p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x15161a);
+const cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,60);
+const R=new THREE.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;R.outputEncoding=THREE.sRGBEncoding;
+document.body.appendChild(R.domElement);
+const OX=1.78,OZ=2.09,H=2.4;
+const ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI/2.02;ctl.minDistance=1.5;ctl.maxDistance=12;ctl.autoRotateSpeed=1.2;
+function view(p,t){cam.position.set(...p);ctl.target.set(...t);ctl.update()}
+view([4.6,3.6,6],[0,.8,0]);
+
+// ---- texturas procedurales
+function cv(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return c}
+const brickC=cv(256,128,(g,w,h)=>{g.fillStyle='#3b322e';g.fillRect(0,0,w,h);for(let r=0;r<8;r++)for(let i=-1;i<5;i++){const x=i*64+(r%2?32:0);const l=40+Math.random()*14;g.fillStyle=`hsl(${12+Math.random()*8},${45+Math.random()*10}%,${l}%)`;g.fillRect(x+2,r*16+2,60,12)}});
+const concC=cv(256,256,(g,w,h)=>{g.fillStyle='#8c8c8a';g.fillRect(0,0,w,h);for(let i=0;i<5000;i++){const v=110+Math.random()*60|0;g.fillStyle=`rgba(${v},${v},${v},.35)`;g.fillRect(Math.random()*w,Math.random()*h,2,2)}for(let i=0;i<14;i++){g.fillStyle='rgba(60,60,60,.06)';g.beginPath();g.arc(Math.random()*w,Math.random()*h,20+Math.random()*50,0,7);g.fill()}});
+const woodC=cv(256,256,(g,w,h)=>{g.fillStyle='#8a5a33';g.fillRect(0,0,w,h);for(let i=0;i<90;i++){g.strokeStyle=`rgba(${40+Math.random()*50},${20+Math.random()*30},10,.35)`;g.lineWidth=1+Math.random()*2;g.beginPath();const y=Math.random()*h;g.moveTo(0,y);g.bezierCurveTo(80,y+8,170,y-8,w,y+3);g.stroke()}});
+function T(c,rx,ry){const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;t.encoding=THREE.sRGBEncoding;return t}
+const M=(o)=>new THREE.MeshStandardMaterial(o);
+const dark=M({color:0x2a2c30,roughness:.75,metalness:.15}),steel=M({color:0xb9bcc0,roughness:.3,metalness:.9}),black=M({color:0x111214,roughness:.4,metalness:.8}),glass=M({color:0x0c0d10,roughness:.1,metalness:.6});
+const wood=()=>M({map:T(woodC,1,1),bumpMap:T(woodC,1,1),bumpScale:1.5,roughness:.5});const brass=M({color:0xb08d57,roughness:.3,metalness:1});
+const conc=M({color:0x9a9a98,map:T(concC,1,1),bumpMap:T(concC,1,1),bumpScale:1,roughness:.8});
+
+// ---- piso
+const sh=new THREE.Shape([[-1.2,0],[3.56,0],[3.56,-2.13],[2.96,-2.13],[2.96,-4.18],[-1.2,-4.18]].map(p=>new THREE.Vector2(p[0],p[1])));
+const fg=new THREE.ShapeGeometry(sh);const fm=M({map:T(concC,.6,.6),bumpMap:T(concC,.6,.6),bumpScale:.6,roughness:.3,metalness:.15,color:0xb0b0ae});
+const fl=new THREE.Mesh(fg,fm);fl.rotation.x=-Math.PI/2;fl.position.set(-OX,0,-OZ);fl.receiveShadow=true;scene.add(fl);
+
+// ---- muros (visibles solo desde dentro)
+function wall(x1,z1,x2,z2,brick){const dx=x2-x1,dz=z2-z1,L=Math.hypot(dx,dz);const m=brick?M({map:T(brickC,L,H/.5),bumpMap:T(brickC,L,H/.5),bumpScale:4,roughness:.85}):M({map:T(concC,L/1.2,H/1.2),color:0x6b6d70,roughness:.95});
+const p=new THREE.Mesh(new THREE.PlaneGeometry(L,H),m);const nx=-dz/L,nz=dx/L;p.rotation.y=Math.atan2(nx,nz);p.position.set((x1+x2)/2-OX,H/2,(z1+z2)/2-OZ);p.receiveShadow=true;scene.add(p);return p}
+wall(0,0,3.56,0,true);wall(3.56,0,3.56,2.13,true);wall(3.56,2.13,2.96,2.13,false);wall(2.96,2.13,2.96,4.18,false);wall(2.96,4.18,0,4.18,false);
+
+function box(x0,z0,x1,z1,y0,y1,m){const o=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0),m);o.position.set((x0+x1)/2-OX,(y0+y1)/2,(z0+z1)/2-OZ);o.castShadow=o.receiveShadow=true;scene.add(o);return o}
+function cyl(x,y,z,r1,r2,h,m,rot){const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,24),m);o.position.set(x-OX,y,z-OZ);if(rot)o.rotation.set(...rot);o.castShadow=true;scene.add(o);return o}
+
+// ---- encimera superior (pared norte)
+box(1.36,0,3.56,.6,0,.86,dark);box(1.36,0,3.56,.6,.86,.9,wood());
+box(.72,0,1.36,.6,0,2.2,dark);box(.76,.6,1.32,.62,1.35,1.95,glass);box(.76,.6,1.32,.62,.95,1.3,glass);box(.8,.6,1.28,.64,1.2,1.24,black);
+box(1.6,.15,2.2,.45,.9,.915,glass);[[1.75,.25,.07],[2.05,.25,.04],[1.75,.37,.04],[2.05,.37,.06]].forEach(b=>cyl(b[0],.92,b[1],b[2],b[2],.01,black));
+box(1.5,0,2.3,.5,1.62,1.7,black);box(1.8,0,2.0,.3,1.7,H,black);
+box(2.5,0,3.5,.25,1.5,1.54,wood());box(2.5,0,3.5,.25,1.95,1.99,wood());
+[2.6,2.9,3.2,3.45].forEach((x,i)=>{cyl(x,1.54+.09,.12,.06,.06,.18,i%2?steel:M({color:0x8a4a2c,roughness:.5}))});
+cyl(3.0,1.99+.08,.12,.1,.08,.16,black);
+// ---- tubería industrial
+cyl(1.78,2.3,.08,.04,.04,3.56,black,[0,0,Math.PI/2]);cyl(1.78,2.22,.08,.025,.025,3.56,M({color:0xb87333,metalness:.8,roughness:.4}),[0,0,Math.PI/2]);
+
+// ---- barra izquierda
+box(0,.2,.7,2.64,0,1.0,dark);box(-.3,.2,.7,2.64,1.0,1.04,wood());
+// ---- encimera derecha, fregadero, lavavajillas
+box(2.96,.6,3.56,2.13,0,.86,dark);box(2.96,.6,3.56,2.13,.86,.9,wood());
+box(3.04,.72,3.48,1.18,.885,.91,steel);box(3.05,.73,3.47,1.17,.9,.915,black);
+cyl(3.4,1.0,.95,.012,.012,.2,steel);box(3.3,.94,3.4,.96,1.1,1.12,steel);
+box(2.94,1.25,2.96,1.95,.06,.82,steel);box(2.92,1.3,2.94,1.9,.7,.72,black);
+// ---- península
+box(1.72,2.14,2.96,2.64,0,.86,dark);box(1.72,2.14,2.96,2.64,.86,.9,wood());box(1.8,2.3,2.88,2.34,.35,.38,wood());
+// ---- pared sur
+box(0,3.85,.6,4.18,0,H,conc);box(0,3.58,.6,3.85,0,.86,dark);box(0,3.58,.6,3.85,.86,.9,wood());
+box(.61,3.58,1.23,4.18,0,1.85,steel);box(1.21,3.7,1.23,3.72,.9,1.7,black);
+box(1.23,3.58,1.73,4.18,0,.86,dark);box(1.23,3.58,1.73,4.18,.86,.9,wood());
+box(1.73,3.58,2.37,4.18,0,2.2,dark);cyl(2.05,.75,3.58-.01,.22,.22,.04,glass,[Math.PI/2,0,0]);cyl(2.05,.75,3.56,.25,.25,.02,steel,[Math.PI/2,0,0]);
+box(2.37,3.58,2.96,4.18,0,.86,dark);box(2.37,3.58,2.96,4.18,.86,.9,wood());
+box(1.23,3.9,1.73,4.18,1.4,1.44,wood());box(2.37,3.9,2.96,4.18,1.4,1.44,wood());
+
+// ---- banquetas
+function stool(x,z){cyl(x,.72,z,.17,.17,.05,wood());[[1,1],[-1,1],[1,-1],[-1,-1]].forEach(a=>cyl(x+a[0]*.11,.35,z+a[1]*.11,.014,.014,.7,black));cyl(x,.3,z,.14,.14,.01,black)}
+stool(-.25,1.65);stool(-.25,2.26);
+// ---- manijas, ranuras y detalles
+[1.9,2.46,3.01].forEach(x=>box(x-.004,.6,x+.004,.604,.02,.86,black));
+[1.63,2.18,2.735,3.285].forEach(a=>box(a-.1,.6,a+.1,.625,.772,.788,brass));
+[.3,1.48,2.665].forEach(a=>box(a-.1,3.555,a+.1,3.58,.772,.788,brass));
+[2.05,2.64].forEach(a=>box(a-.1,2.115,a+.1,2.14,.772,.788,brass));
+[.9,1.6,2.3].forEach(z=>box(.7,z-.1,.725,z+.1,.842,.858,brass));
+const capm=M({color:0x3b3d41,roughness:.9});
+box(-.15,-.15,3.71,0,H-.04,H,capm);box(3.56,0,3.71,2.28,H-.04,H,capm);box(2.96,2.13,3.56,2.28,H-.04,H,capm);box(2.96,2.28,3.11,4.33,H-.04,H,capm);box(-.15,4.18,3.11,4.33,H-.04,H,capm);
+const sph=(x,y,z,r,c)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),M({color:c,roughness:.5}));o.position.set(x-OX,y,z-OZ);o.castShadow=true;scene.add(o)};
+function plant(x,y,z,s){cyl(x,y+.07*s,z,.07*s,.055*s,.14*s,M({color:0xd8d2c8,roughness:.8}));for(let i=0;i<9;i++){const l=new THREE.Mesh(new THREE.SphereGeometry(.05*s,8,6),M({color:new THREE.Color().setHSL(.3,.5,.18+Math.random()*.12),roughness:.7}));l.scale.set(1,1.8,.4);const a=i/9*6.28;l.position.set(x-OX+Math.cos(a)*.06*s,y+.25*s+Math.random()*.08*s,z-OZ+Math.sin(a)*.06*s);l.rotation.set(Math.sin(a)*.5,a,Math.cos(a)*.5);l.castShadow=true;scene.add(l)}}
+plant(.3,1.04,2.5,1.4);plant(.3,.9,3.7,1.2);plant(2.67,1.44,4.0,1);
+cyl(2.5,.94,2.4,.15,.08,.08,M({color:0xeeeae2,roughness:.4}));sph(2.46,.99,2.38,.04,0xc9301c);sph(2.54,.99,2.42,.04,0xe8872a);sph(2.5,1.0,2.36,.04,0xe3c93b);
+box(2.6,.15,3.1,.45,.9,.915,wood());cyl(1.75,1.0,.25,.09,.1,.15,steel);cyl(2.05,.96,.25,.09,.09,.1,black);
+box(1.35,3.7,1.6,4.0,.9,1.15,black);box(1.38,3.66,1.57,3.7,.95,1.0,steel);
+// ---- lámparas colgantes
+const lamps=[];function pend(x,z){const t=1.75;cyl(x,(H+t)/2,z,.004,.004,H-t,black);cyl(x,t-.05,z,.06,.2,.18,black);const b=new THREE.Mesh(new THREE.SphereGeometry(.05,12,12),new THREE.MeshBasicMaterial({color:0xffd9a0}));b.position.set(x-OX,t-.1,z-OZ);scene.add(b);const l=new THREE.PointLight(0xffb066,.55,3.2);l.position.copy(b.position);scene.add(l)}
+pend(.2,1.0);pend(.2,2.0);pend(2.1,2.39);pend(2.6,2.39);
+// ---- ventanas
+function win(x,y,z,w,h,rotY){const g=new THREE.Group();const gl=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:0xd5e8ff}));g.add(gl);[[0,h/2,w,.04],[0,-h/2,w,.04],[-w/2,0,.04,h],[w/2,0,.04,h],[0,0,.025,h]].forEach(a=>{const f=new THREE.Mesh(new THREE.BoxGeometry(a[2],a[3],.04),black);f.position.set(a[0],a[1],.02);g.add(f)});g.position.set(x-OX,y,z-OZ);g.rotation.y=rotY;scene.add(g)}
+win(2.0,1.55,.02,1.0,.8,0);win(3.54,1.5,1.3,1.1,.8,-Math.PI/2);
+// ---- luz
+(function(){const pm=new THREE.PMREMGenerator(R);const e=new THREE.Scene();e.background=new THREE.Color(0x30343a);const mk=(c,i,x,y,z,sx,sy,sz)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(i)}));m.position.set(x,y,z);e.add(m)};mk(0xffffff,6,0,9,0,8,.2,8);mk(0xffe0b8,4,-9,3,0,.2,5,8);mk(0xbcd4ff,5,0,3,-9,8,5,.2);mk(0x555555,1,0,-9,0,20,.2,20);scene.environment=pm.fromScene(e,.04).texture})();
+scene.add(new THREE.HemisphereLight(0xcfdcff,0x403830,.3));
+const sun=new THREE.DirectionalLight(0xfff0dd,1.1);sun.position.set(-1,4,-4);sun.target.position.set(0,0,0);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;sun.shadow.radius=4;const sc=sun.shadow.camera;sc.left=-4;sc.right=4;sc.top=4;sc.bottom=-4;sc.far=14;scene.add(sun,sun.target);
+const fill=new THREE.DirectionalLight(0xffffff,.45);fill.position.set(5,4,1);scene.add(fill);
+
+// ---- puntos interactivos
+const hsData=[
+["Zona de cocción",1.9,.95,.3,"Placa de inducción","Placa de 4 zonas en vidrio negro, empotrada en la encimera de madera. <b>Función:</b> cocinar con calor directo a la olla; es más segura y fácil de limpiar. Entre la placa y el horno quedan 0,64 m de apoyo."],
+["Campana",1.9,1.95,.2,"Campana extractora","Campana de acero negro con chimenea hasta el techo, a juego con la tubería vista. <b>Función:</b> extraer humo y olores. <b>Material:</b> acero lacado negro mate."],
+["Columna",1.04,1.65,.62,"Columna horno-micro","Columna de 0,64 m de ancho con horno y microondas a altura de ojos. <b>Función:</b> evitar agacharse y concentrar los electrodomésticos. <b>Material:</b> frente de vidrio negro y mueble gris carbón."],
+["Estantes",3.0,1.75,.15,"Estantes abiertos","Baldas de madera maciza sobre la encimera, sin muebles altos. <b>Función:</b> tener a mano frascos, especias y utensilios. <b>Estilo:</b> la madera cálida contrasta con el ladrillo y el acero."],
+["Pared",3.5,2.0,.35,"Ladrillo visto","Muro de ladrillo rojizo con juntas oscuras en la pared norte y este. <b>Función:</b> aporta textura y carácter industrial, y aguanta salpicaduras si se sella con barniz mate."],
+["Fregadero",3.26,1.0,.95,"Fregadero de acero","Fregadero de acero inoxidable de una cubeta bajo la ventana lateral, con grifo alto tipo industrial. <b>Función:</b> lavar y preparar alimentos con luz natural."],
+["Lavavajillas",2.94,.6,1.6,"Lavavajillas integrado","Lavavajillas de 0,6 m con frente de acero junto al fregadero. <b>Función:</b> lavar cerca de donde se usa la vajilla y ahorrar agua frente al lavado a mano."],
+["Barra",.3,1.1,1.0,"Barra de desayuno","Barra de 2,44 m con tapa de madera maciza y voladizo para sentarse (altura 1,04 m). <b>Función:</b> comer rápido, trabajar o separar la cocina del salón sin muros."],
+["Banquetas",-.25,.75,1.95,"Banquetas","Banquetas de asiento de madera y patas de acero negro. <b>Función:</b> dar dos puestos junto a la barra."],
+["Península",2.34,.95,2.39,"Península de trabajo","Península de 1,24 × 0,5 m con repisa baja. <b>Función:</b> superficie extra para preparar y guiar el recorrido entre placa, fregadero y nevera, formando un triángulo de trabajo cómodo."],
+["Nevera",.92,1.9,3.6,"Frigorífico","Frigorífico de acero inoxidable de 0,62 m en la pared sur. <b>Función:</b> conservar alimentos. Queda cerca de la península para sacar ingredientes sin cruzar la cocina."],
+["Lavadora",2.05,1.5,3.58,"Columna con lavadora integrada","Columna de 0,64 m con lavadora oculta tras el mueble. <b>Función:</b> lavar la ropa sin sacar el aparato a la vista; el ojo de buey de acero lo delata."],
+["Lámparas",2.35,1.7,2.39,"Lámparas colgantes","Pantallas cónicas de metal negro con bombillas cálidas. <b>Función:</b> iluminación puntual sobre la península y la barra. <b>Estilo:</b> luz ámbar para ambiente acogedor."],
+["Tubería",1.2,2.3,.1,"Tubería vista","Tubo de cobre y conducto negro recorriendo el techo. <b>Función:</b> decorativo (o ventilación real). Refuerza el aire de loft industrial."],
+["Suelo",1.0,0,1.9,"Microcemento pulido","Suelo continuo de microcemento gris, sin juntas. <b>Función:</b> superficie resistente, fácil de limpiar y apta para uso intensivo. Se recomienda sellarlo contra manchas de aceite."]
+];
+const hsEls=hsData.map(d=>{const b=document.createElement('button');b.className='hs';b.textContent='+';b.setAttribute('aria-label',d[4]);b.onclick=()=>show(d,b);document.body.appendChild(b);return{b,v:new THREE.Vector3(d[1]-OX,d[2],d[3]-OZ)}});
+const info=document.getElementById('info');let cur=null;
+function show(d,b){hsEls.forEach(h=>h.b.classList.remove('on'));b.classList.add('on');it.textContent=d[0];ih.textContent=d[4];ip.innerHTML=d[5];info.style.display='block'}
+x.onclick=()=>{info.style.display='none';hsEls.forEach(h=>h.b.classList.remove('on'))};
+b1.onclick=()=>view([4.6,3.6,6],[0,.8,0]);b2.onclick=()=>view([0,9,.01],[0,0,0]);
+b3.onclick=()=>{ctl.autoRotate=!ctl.autoRotate;b3.style.borderColor=ctl.autoRotate?'#ff9d3c':''};
+let vis=true;b4.onclick=()=>{vis=!vis;b4.textContent=vis?'Ocultar puntos':'Mostrar puntos'};
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
+const v=new THREE.Vector3();
+(function loop(){requestAnimationFrame(loop);ctl.update();R.render(scene,cam);
+hsEls.forEach(h=>{v.copy(h.v).project(cam);const ok=vis&&v.z<1;h.b.style.display=ok?'block':'none';if(ok)h.b.style.transform=`translate(${(v.x*.5+.5)*innerWidth}px,${(-v.y*.5+.5)*innerHeight}px)`})})();
+</script></body></html>
